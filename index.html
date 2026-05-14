@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registre de Faltes - Institut</title>
+  
+  <!-- 1. Importem Tailwind CSS per al disseny visual -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- NOVA TIPOGRAFIA: Importem la font 'Inter' de Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Configurem Tailwind perquè utilitzi la nova lletra -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- 2. Importem React per fer funcionar l'aplicació directament al navegador -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  
+  <!-- 3. Importem Babel per traduir el codi JSX a l'instant -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-gray-50 text-slate-800">
+  <!-- Aquí és on es carregarà la nostra aplicació -->
+  <div id="root"></div>
+
+  <!-- Inici del nostre codi React -->
+  <script type="text/babel">
+    const { useState } = React;
+
+    // Hem convertit les icones en format SVG directe perque funcionin sense instal.lar cap llibreria extra
+    const UploadIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mx-auto h-12 w-12 text-gray-400"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>);
+    const AlertCircleIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3 mr-1"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>);
+    const CheckCircleIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-20 h-20 text-emerald-500 mx-auto"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>);
+    const FileTextIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mx-auto h-12 w-12 text-blue-500"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>);
+
+    function App() {
+      const [formData, setFormData] = useState({
+        nom: '',
+        cognoms: '',
+        correu: '',
+        cicle: '',
+        curs: '',
+        motiu: '',
+        document: null
+      });
+
+      const [errors, setErrors] = useState({});
+      const [isSubmitting, setIsSubmitting] = useState(false);
+      const [isSuccess, setIsSuccess] = useState(false);
+
+      // S'han codificat els accents (\xE0, \xF3...) per evitar errors amb GitHub
+      const cicles = [
+        { id: 'CMCS', nom: 'Cicle Mitj\xE0 de Cuina i Serveis' },
+        { id: 'CMPF', nom: 'Cicle Mitj\xE0 de Pastisseria i Forneria' },
+        { id: 'CSDC', nom: 'Cicle Superior de Direcci\xF3 de Cuina' },
+        { id: 'CSSR', nom: 'Cicle Superior de Serveis en Restauraci\xF3' }
+      ];
+
+      const cursos = ['1r', '2n'];
+
+      const validateEmail = (email) => {
+        const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        return re.test(email);
+      };
+
+      const handleChange = (e) => {
+        const { name, value } = e.target;
+        setFormData(prev => ({ ...prev, [name]: value }));
+        if (errors[name]) {
+          setErrors(prev => ({ ...prev, [name]: '' }));
+        }
+      };
+
+      const handleFileChange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          if (file.size > 5 * 1024 * 1024) {
+            setErrors(prev => ({ ...prev, document: "L'arxiu no pot superar els 5MB" }));
+            return;
+          }
+          setFormData(prev => ({ ...prev, document: file }));
+          setErrors(prev => ({ ...prev, document: '' }));
+        }
+      };
+
+      const validateForm = () => {
+        const newErrors = {};
+        if (!formData.nom.trim()) newErrors.nom = 'El nom \xE9s obligatori';
+        if (!formData.cognoms.trim()) newErrors.cognoms = 'Els cognoms s\xF3n obligatoris';
+        if (!formData.correu.trim()) {
+          newErrors.correu = 'El correu \xE9s obligatori';
+        } else if (!validateEmail(formData.correu)) {
+          newErrors.correu = 'Format de correu inv\xE0lid';
+        }
+        if (!formData.cicle) newErrors.cicle = 'Selecciona un cicle';
+        if (!formData.curs) newErrors.curs = 'Selecciona un curs';
+        if (!formData.motiu.trim()) newErrors.motiu = 'El motiu \xE9s obligatori';
+        if (!formData.document) newErrors.document = "Has d'adjuntar un justificant";
+
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+      };
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (validateForm()) {
+          setIsSubmitting(true);
+          
+          // Simulació d'enviament
+          setTimeout(() => {
+            console.log('Dades enviades:', formData);
+            setIsSubmitting(false);
+            setIsSuccess(true);
+            
+            setTimeout(() => {
+              setIsSuccess(false);
+              setFormData({
+                nom: '', cognoms: '', correu: '', cicle: '', curs: '', motiu: '', document: null
+              });
+            }, 3000);
+          }, 1500);
+        }
+      };
+
+      if (isSuccess) {
+        return (
+          <div className="min-h-screen flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full text-center space-y-4 border border-gray-100">
+              <CheckCircleIcon />
+              <h2 className="text-2xl font-bold text-gray-800">Justificaci&oacute; Enviada!</h2>
+              <p className="text-gray-600">
+                La teva justificaci&oacute; s'ha registrat correctament. Rebr&agrave;s un correu de confirmaci&oacute; aviat.
+              </p>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="py-8 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
+            
+            <div className="bg-blue-600 p-6 text-white">
+              <h1 className="text-2xl font-bold">Justificaci&oacute; d'Abs&egrave;ncies</h1>
+              <p className="text-blue-100 mt-2 text-sm">Omple aquest formulari per justificar la teva falta d'assist&egrave;ncia.</p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="p-6 space-y-6">
+              
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold text-gray-800 border-b pb-2">1. Identificaci&oacute; de l'Alumne</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Nom *</label>
+                    <input
+                      type="text"
+                      name="nom"
+                      value={formData.nom}
+                      onChange={handleChange}
+                      className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 transition-colors ${errors.nom ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                      placeholder="El teu nom"
+                    />
+                    {errors.nom && <p className="text-red-500 text-xs mt-1 flex items-center"><AlertCircleIcon />{errors.nom}</p>}
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Cognoms *</label>
+                    <input
+                      type="text"
+                      name="cognoms"
+                      value={formData.cognoms}
+                      onChange={handleChange}
+                      className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 transition-colors ${errors.cognoms ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                      placeholder="Els teus cognoms"
+                    />
+                    {errors.cognoms && <p className="text-red-500 text-xs mt-1 flex items-center"><AlertCircleIcon />{errors.cognoms}</p>}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Correu electr&ograve;nic *</label>
+                  <input
+                    type="email"
+                    name="correu"
+                    value={formData.correu}
+                    onChange={handleChange}
+                    className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 transition-colors ${errors.correu ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                    placeholder="alumne@institut.cat"
+                  />
+                  {errors.correu && <p className="text-red-500 text-xs mt-1 flex items-center"><AlertCircleIcon />{errors.correu}</p>}
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold text-gray-800 border-b pb-2">2. Dades Acad&egrave;miques</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Cicle *</label>
+                    <select
+                      name="cicle"
+                      value={formData.cicle}
+                      onChange={handleChange}
+                      className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 bg-white transition-colors ${errors.cicle ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                    >
+                      <option value="">Selecciona un cicle...</option>
+                      {cicles.map(c => <option key={c.id} value={c.id}>{c.id} - {c.nom}</option>)}
+                    </select>
+                    {errors.cicle && <p className="text-red-500 text-xs mt-1 flex items-center"><AlertCircleIcon />{errors.cicle}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Curs *</label>
+                    <select
+                      name="curs"
+                      value={formData.curs}
+                      onChange={handleChange}
+                      className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 bg-white transition-colors ${errors.curs ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                    >
+                      <option value="">Selecciona el curs...</option>
+                      {cursos.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    {errors.curs && <p className="text-red-500 text-xs mt-1 flex items-center"><AlertCircleIcon />{errors.curs}</p>}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold text-gray-800 border-b pb-2">3. Detalls de la Falta</h3>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Motiu de la falta *</label>
+                  <textarea
+                    name="motiu"
+                    value={formData.motiu}
+                    onChange={handleChange}
+                    rows="4"
+                    className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 transition-colors resize-none ${errors.motiu ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                    placeholder={'Explica breument el motiu de la teva abs\xE8ncia...'}
+                  ></textarea>
+                  {errors.motiu && <p className="text-red-500 text-xs mt-1 flex items-center"><AlertCircleIcon />{errors.motiu}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Adjuntar Justificant *</label>
+                  
+                  <div className={`mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-dashed rounded-xl transition-colors ${errors.document ? 'border-red-400 bg-red-50' : 'border-gray-300 hover:border-blue-400 bg-gray-50'}`}>
+                    <div className="space-y-2 text-center w-full">
+                      
+                      {formData.document ? (
+                        <div className="flex flex-col items-center space-y-2">
+                          <FileTextIcon />
+                          <div className="text-sm text-gray-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-100 truncate max-w-full">
+                            {formData.document.name}
+                          </div>
+                          <button type="button" onClick={() => setFormData(prev => ({...prev, document: null}))} className="text-xs text-red-500 hover:text-red-700 font-medium">
+                            Eliminar arxiu
+                          </button>
+                        </div>
+                      ) : (
+                        <div>
+                          <UploadIcon />
+                          <div className="flex text-sm text-gray-600 justify-center">
+                            <label htmlFor="file-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-blue-500 px-2 py-1">
+                              <span>Puja un arxiu</span>
+                              <input id="file-upload" name="file-upload" type="file" className="sr-only" onChange={handleFileChange} accept="image/*,.pdf" />
+                            </label>
+                            <p className="pl-1 pt-1">o arrossega'l aqu&iacute;</p>
+                          </div>
+                          <p className="text-xs text-gray-500">
+                            PNG, JPG, PDF (M&agrave;xim 5MB)
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  {errors.document && <p className="text-red-500 text-xs mt-1 flex items-center"><AlertCircleIcon />{errors.document}</p>}
+                </div>
+              </div>
+
+              <div className="pt-4 border-t">
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className={`w-full flex justify-center items-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-base font-medium text-white transition-all
+                    ${isSubmitting ? 'bg-blue-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500'}`}
+                >
+                  {isSubmitting ? (
+                    <span className="flex items-center">
+                      <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Enviant justificaci&oacute;...
+                    </span>
+                  ) : (
+                    'Enviar Justificaci&oacute;'
+                  )}
+                </button>
+                <p className="text-center text-xs text-gray-500 mt-3">
+                  Tots els camps s&oacute;n obligatoris per processar la teva petici&oacute;.
+                </p>
+              </div>
+
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
